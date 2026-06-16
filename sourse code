@@ -1,0 +1,355 @@
+import tkinter as tk
+
+import asyncio
+
+import requests
+
+import json
+
+from tkinter import ttk, scrolledtext, messagebox
+
+import logging
+
+import maigret 
+
+from pathlib import Path
+
+from maigret import search as maigret_search
+
+from maigret.sites import MaigretDatabase
+
+import trio
+
+import httpx
+
+from holehe.modules.social_media.discord import discord
+from holehe.modules.social_media.instagram import instagram
+from holehe.modules.social_media.odnoklassniki import odnoklassniki
+
+
+import sys
+import os
+from pathlib import Path
+
+if sys.executable.endswith('pythonw.exe') or not sys.stdout:
+    log_path = os.path.join(os.path.dirname(sys.executable), 'app_debug.log')
+    sys.stdout = open(log_path, 'w', encoding='utf-8')
+    sys.stderr = open(log_path, 'w', encoding='utf-8')
+
+def get_resource_path(relative_path):
+    
+    if getattr(sys, 'frozen', False):
+        
+        base_path = Path(sys._MEIPASS)
+    else:
+        base_path = Path(__file__).parent
+    
+    return base_path / relative_path
+
+if getattr(sys, 'frozen', False):
+    resources_path = Path(sys._MEIPASS) / 'maigret' / 'resources'
+    
+    os.environ['MAIGRET_RESOURCES'] = str(resources_path)
+
+
+v = "Avalon v1.1.5"
+
+
+
+root = tk.Tk()
+root.title(v)
+root.geometry("300x200")
+root.configure(bg="black",)
+root.resizable(False, False)
+main_label = tk.Label(root,text=v,bg="black",fg="white",font=('Segoe UI', 8,"bold"))
+main_label.place(x=15,y=15)
+
+info_label = ttk.Label(root,wraplength=180,foreground="white",font=('Segoe UI', 8,"bold"),background="black" ,text="the software is developed solely for educational purposes.")
+info_label.place(x=100,y=100)
+
+creator_label = tk.Label(root,text="By Ugoly0kSoLo",bg="black",fg="white",font=('Segoe UI', 8,"bold"))
+creator_label.place(x=5,y=100)
+def on_closing():
+    root.quit()  
+    root.destroy()
+root.protocol("WM_DELETE_WINDOW", on_closing)
+
+
+
+
+icon = tk.PhotoImage(file=r"D:\vscode\.vscode\OSINT tools projects\user searcher\image.png.png")
+root.iconphoto(True, icon)
+
+def find_menu():
+    fm = tk.Tk()
+
+    fm.geometry("400x650")
+    fm.resizable(False, True)
+    fm.title("find module")
+    fm.configure(bg="black")
+    s = ttk.Style(fm)
+    s.theme_use("clam")
+    s.configure("TFrame",font=('Segoe UI', 8,"bold"),background="#000000")
+
+
+
+
+    find_button.config(state='disabled')
+
+    notebook = ttk.Notebook(fm)
+    notebook.pack(fill='both', expand=True, padx=10, pady=10)
+
+
+    user = ttk.Frame(notebook)
+    notebook.add(user,text="username finder")
+
+
+    entry = tk.Entry(user,width=30,bg="black",fg="white",insertbackground="white")
+    entry.place(x=95,y=80)
+
+    def find_sm_user():
+        maigret_dir = Path(maigret.__file__).parent
+        db_path = maigret_dir / 'resources' / 'data.json'
+
+        db = MaigretDatabase().load_from_path(str(db_path))
+        sites = db.ranked_sites_dict(top=600)
+
+        results = asyncio.run(
+            maigret_search(
+                username=entry.get(),
+                site_dict=sites,
+                logger=logging.getLogger("maigret"),
+                timeout=30,
+                is_parsing_enabled=True,
+        )
+        )
+
+        text_for_label = ""
+        for site_name, result in results.items():
+            if result["status"].is_found():
+                
+                text_for_label += f"{site_name}: {result['url_user']}\n"
+                label = tk.Message(
+                user,
+                text=text_for_label,
+                relief="solid",
+                bd=2,
+                width=200   
+                )
+                label.pack() #search output---------------------------------------------------------------
+   
+    button2 = tk.Button(user,text="send request",command=find_sm_user,bg="black",fg="white")
+    button2.pack(pady=110)#request username button---------------------------------------------------------------
+
+
+    ask_label = tk.Label(user,text="enter the username: ",fg="white",bg="black")
+    ask_label.place(x=92,y=59)
+    inf_label = ttk.Label(user,wraplength=300,foreground="white",font=('Segoe UI', 8,"bold"),background="black" ,text="window will freeze for 40+- seconds and return result,if nothing appears after freezing this means that nothing was found for your request. ")
+    inf_label.place(x=25,y=5)
+
+    emaill = ttk.Frame(notebook)
+    notebook.add(emaill, text="email finder")
+
+    email_input = tk.Entry(emaill,width=30,bg="black",fg="white",insertbackground="white")
+    email_input.pack(pady=45)
+
+    async def request_do():
+    
+
+
+        email = email_input.get()
+        out = []
+        client = httpx.AsyncClient()
+
+        await discord(email,client,out)
+        await instagram(email,client,out)
+        await odnoklassniki(email,client,out)
+
+
+        
+        await client.aclose()
+
+        output=tk.Message(emaill,text=out)
+        output.pack()
+
+    def reg():
+        trio.run(request_do)
+
+
+    def get_phone_info():
+        
+        phone_raw = entry_phone.get().strip()
+        if not phone_raw:
+            messagebox.showwarning("warning", "please,enter phone number.")
+            return
+
+        
+        button.config(state=tk.DISABLED, text="loading...")
+        
+        text_area.delete(1.0, tk.END)
+        
+        status_label.config(text="sent request...", foreground="orange")
+
+    
+        phone_cleaned = ''
+        for char in phone_raw:
+            if char.isdigit():
+                phone_cleaned += char
+        
+        
+        
+        if not phone_cleaned:
+            status_label.config(text="error: no nums", foreground="red")
+            messagebox.showwarning("error", "There are no numbers in the phone number!")
+            button.config(state=tk.NORMAL, text="get data")
+            return
+
+        
+        API_KEY = None  
+        
+        base_url = "https://htmlweb.ru/json/mnp/phone/"
+        url = f"{base_url}{phone_cleaned}"
+        
+        if API_KEY:
+            url += f"?api_key={API_KEY}"
+
+        try:
+            
+            response = requests.get(url, timeout=15)
+            
+            
+            response.raise_for_status()
+
+            
+            data = response.json()
+            
+            
+            if 'error' in data:
+                status_label.config(text="error API", foreground="red")
+                text_area.insert(tk.END, json.dumps(data, indent=4, ensure_ascii=False))
+                messagebox.showerror("error API", f"server error:\n{data['error']}")
+            else:
+                
+                status_label.config(text="sucсess!", foreground="green")
+                formatted_json = json.dumps(data, indent=4, ensure_ascii=False)
+                text_area.insert(tk.END, formatted_json)
+                
+        except requests.exceptions.Timeout:
+            status_label.config(text="error: timeout", foreground="red")
+            messagebox.showerror("error", "server no response.")
+            text_area.insert(tk.END, "error: server timeout.")
+        except requests.exceptions.ConnectionError:
+            status_label.config(text="error: network lost", foreground="red")
+            messagebox.showerror("error", "no network connection.")
+            text_area.insert(tk.END, "error: cant connect to server. check internet connection.")
+        except requests.exceptions.HTTPError as e:
+            status_label.config(text=f"HTTP error: {e.response.status_code}", foreground="red")
+            messagebox.showerror("HTTP error", f"server error code: {e.response.status_code}")
+            text_area.insert(tk.END, f"HTTP error: {e}\nserver response:\n{e.response.text}")
+        except json.JSONDecodeError:
+            status_label.config(text="error: no JSON answer", foreground="red")
+            messagebox.showerror("error", "server response invalid JSON.")
+            text_area.insert(tk.END, f"server response not JSON, text:\n{response.text}")
+        except Exception as e:
+            status_label.config(text="unexpected", foreground="red")
+            messagebox.showerror("error", f"unexpected error:\n{e}")
+            text_area.insert(tk.END, f"unexpected error:\n{e}")
+        finally:
+            # Разблокируем кнопку
+            button.config(state=tk.NORMAL, text="get data")
+
+    email_request = tk.Button(emaill,text="search for accounts",bg="black",fg="white",command=reg)#------------------------------ email search button
+    email_request.place(x=130,y=75)
+
+    askEmail_label = tk.Label(emaill,text="enter email: ",fg="white",bg="black")
+    askEmail_label.place(x=95,y=21)
+
+
+    phone = ttk.Frame(notebook)
+    notebook.add(phone, text="phone finder")
+
+    main_frame = ttk.Frame(phone, padding="10")
+    main_frame.pack(fill=tk.BOTH, expand=True)
+
+    
+    instruction_label = tk.Label(main_frame, text="enter phone number (RU, Example: 79161234567):",fg="white",bg="black")
+    instruction_label.pack(anchor=tk.W, pady=(0, 5))
+
+    
+    entry_phone = ttk.Entry(main_frame, font=("Arial", 12),foreground="black",)
+    entry_phone.pack(fill=tk.X, pady=(0, 10))
+    entry_phone.bind("<Return>", lambda event: get_phone_info())
+
+    
+    button = tk.Button(main_frame, text="get data",command=get_phone_info,fg="white",bg="black")#------------------------------ phone search button
+    button.pack(pady=(0, 10))
+
+    
+    status_frame = ttk.Frame(main_frame)
+    status_frame.pack(fill=tk.X, pady=(0, 5))
+    status_label = ttk.Label(status_frame, text="ready for request", foreground="gray",background="black")
+    status_label.pack(side=tk.LEFT)
+
+    
+    text_area = scrolledtext.ScrolledText(main_frame,insertbackground="white",foreground="white",background="black", wrap=tk.WORD, font=("Courier New", 10))
+    text_area.pack(fill=tk.BOTH, expand=True)
+
+    
+    example_text = 'output example (JSON):\n{\n  "status": 200,\n  "phone": 79161234567,\n  "oper": {\n    "id": 3491,\n    "name": "МТС",\n    "mnc": 1\n  },\n  "region": {\n    "name": "Московская область"\n  },\n  "mobile": true\n}'
+    text_area.insert(tk.END, example_text)
+
+    def on_child_close():
+        find_button.config(state='normal')
+        fm.destroy()
+    fm.protocol("WM_DELETE_WINDOW", on_child_close)
+    #root.bind("<Destroy>", lambda e: button.config(state='normal'))
+
+    
+
+
+find_button = tk.Button(root,text="seek for victim",padx=15,pady=5,fg="white",bg="gray",command=find_menu,font=('Segoe UI', 8,"bold"))#--------------------------------------- 1st main menu
+find_button.place(x=30,y=40)
+
+def attack_menu():
+    am = tk.Tk()
+
+
+
+    am.geometry("400x300")
+    am.resizable(False, False)
+    am.title("attack module")
+    am.configure(bg="black")
+    attack_button.config(state="disabled")
+
+    notebook = ttk.Notebook(am)
+    notebook.pack(fill='both', expand=True, padx=10, pady=10)
+
+    bomber = ttk.Frame(notebook)
+    notebook.add(bomber,text="phone bomber")
+
+    Bemail = ttk.Frame(notebook)
+    notebook.add(Bemail,text="email bomber")
+    inWork2_label = tk.Label(Bemail,text="this module  in progress(v???)",font=(30))
+    inWork2_label.pack(pady=40)
+
+
+    inWork_label = tk.Label(bomber,text="this module  in progress(v1.3+)",font=(30))
+    inWork_label.pack(pady=40)
+
+    def on_child_close():
+        attack_button.config(state='normal')
+        am.destroy()
+        
+
+    am.protocol("WM_DELETE_WINDOW", on_child_close)
+    #root.bind("<Destroy>", lambda e: attack_button.config(state='normal'))
+
+
+
+
+attack_button = tk.Button(root,text="attack victim",padx=20,pady=5,fg="black",bg="gray",command=attack_menu,font=('Segoe UI', 8,"bold"))#----------------------------------------- 2nd main menu
+attack_button.place(x=155,y=40)
+
+
+
+root.mainloop()
